@@ -3,13 +3,12 @@
 import * as THREE from 'three';
 import { StaticBuilder } from '../builder.js';
 import { CollisionWorld } from '../collision.js';
-import { plankTexture, clockTexture, textTexture } from '../textures.js';
+import { plankTexture, clockMaterial, textTexture, signMaterial } from '../textures.js';
 import { floorMesh, walls, wallPlane, windowView, roomLights } from './room.js';
 import { TIMETABLE, SUBJECTS, DAYS } from '../../data/content.js';
+import { DESK_COLS as COLS, DESK_ROWS as ROWS, PLAYER_DESK } from '../../world/seating.js';
 
-const COLS = [-5, -2.5, 0, 2.5, 5];
-const ROWS = [-2.1, -0.6, 0.9, 2.4, 3.9];
-export const PLAYER_DESK = { x: -5, z: 3.9 };
+export { PLAYER_DESK };
 
 export function buildClassroom() {
   const root = new THREE.Group();
@@ -76,13 +75,15 @@ export function buildClassroom() {
   mesh.receiveShadow = true;
   root.add(mesh);
 
-  // Wall pictures: clock, banner, timetable, calendar
-  const clockMesh = new THREE.Mesh(new THREE.CircleGeometry(0.34, 24), new THREE.MeshBasicMaterial({ map: clockTexture(8, 20), toneMapped: false }));
-  clockMesh.position.set(0, 2.78, -5.38);
+  // Wall pictures, all on the front wall: the clock above the banner (left of
+  // the blackboard), the timetable to the right of it. The board's frame spans
+  // x ±3.7 up to y 3.15, so nothing hangs over it.
+  const clockMesh = new THREE.Mesh(new THREE.CircleGeometry(0.34, 32), clockMaterial(8, 20));
+  clockMesh.position.set(-5.1, 2.72, -5.39);
   root.add(clockMesh);
-  root.add(wallPlane(2.2, 0.55, { bg: '#FFF4C2', radius: 30, lines: [{ text: "5-1  Let's be friends!  なかよし", size: 78, color: '#C2410C' }] }, -5.1, 2.45, -5.38));
+  root.add(wallPlane(2.2, 0.55, { bg: '#FFF4C2', radius: 30, lines: [{ text: "5-1  Let's be friends!  なかよし", size: 78, color: '#C2410C' }] }, -5.1, 1.98, -5.39));
   const ttRows = TIMETABLE.map((list, d) => `${DAYS[d].short}: ${list.map((s) => SUBJECTS.find((x) => x.id === s).emoji).join(' ')}`);
-  root.add(wallPlane(1.6, 1.7, { bg: '#FFFFFF', border: { color: '#4C6FFF', width: 10 }, radius: 20, lines: [{ text: 'TIMETABLE  時間わり', size: 30, y: 0.11, color: '#4C6FFF' }, ...ttRows.map((t, i) => ({ text: t, size: 28, y: 0.27 + i * 0.155, color: '#2B3A55' }))] }, 6.88, 1.95, -1.2, -Math.PI / 2));
+  root.add(wallPlane(1.6, 1.7, { bg: '#FFFFFF', border: { color: '#4C6FFF', width: 10 }, radius: 20, lines: [{ text: 'TIMETABLE  時間わり', size: 30, y: 0.11, color: '#4C6FFF' }, ...ttRows.map((t, i) => ({ text: t, size: 28, y: 0.27 + i * 0.155, color: '#2B3A55' }))] }, 4.95, 1.95, -5.39));
 
   // Blackboard writing (refreshed daily)
   let board = null;
@@ -97,6 +98,53 @@ export function buildClassroom() {
     board = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 1.94), new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false }));
     board.position.set(0, 2.0, -5.36);
     root.add(board);
+  };
+
+  // The player's desk: a name card on the desk top (always), a bobbing arrow
+  // on the first day until the player uses the desk, and a soft floor ring
+  // while the desk is in interaction range (DESIGN_DECISIONS 2026-12-08).
+  const deskDecor = new THREE.Group();
+  deskDecor.position.set(PLAYER_DESK.x, 0, PLAYER_DESK.z);
+  root.add(deskDecor);
+  let nameCard = null;
+  const setDeskName = (name) => {
+    if (nameCard?.userData.name === name) return;
+    if (nameCard) { deskDecor.remove(nameCard); nameCard.material.map.dispose(); nameCard.material.dispose(); }
+    const opts = { bg: '#FFFFFF', border: { color: '#4C6FFF', width: 14 }, radius: 26, lines: [{ text: name || 'Me', size: 150, color: '#2B3A55' }] };
+    nameCard = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.2), signMaterial(textTexture(740, 256, opts), opts));
+    // Lies on the desk top, tilted toward the room camera.
+    nameCard.position.set(0, 0.705, 0.08);
+    nameCard.rotation.x = -Math.PI / 2 + 0.5;
+    nameCard.userData.name = name;
+    deskDecor.add(nameCard);
+  };
+  // A flat downward arrow, tilted toward the room camera, with a dark outline.
+  const arrowShape = (k) => {
+    const sh = new THREE.Shape();
+    sh.moveTo(0, -0.3 * k); sh.lineTo(0.24 * k, -0.04 * k); sh.lineTo(0.09 * k, -0.04 * k); sh.lineTo(0.09 * k, 0.24 * k);
+    sh.lineTo(-0.09 * k, 0.24 * k); sh.lineTo(-0.09 * k, -0.04 * k); sh.lineTo(-0.24 * k, -0.04 * k); sh.closePath();
+    return new THREE.ShapeGeometry(sh);
+  };
+  const marker = new THREE.Group();
+  const arrowEdge = new THREE.Mesh(arrowShape(1.22), new THREE.MeshBasicMaterial({ color: '#C2410C', toneMapped: false, side: THREE.DoubleSide }));
+  arrowEdge.position.set(0, -0.012, -0.01);
+  const arrow = new THREE.Mesh(arrowShape(1), new THREE.MeshBasicMaterial({ color: '#FFD43B', toneMapped: false, side: THREE.DoubleSide }));
+  marker.add(arrowEdge, arrow);
+  marker.rotation.x = -0.55;
+  marker.position.y = 1.55;
+  marker.visible = false;
+  deskDecor.add(marker);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.78, 32), new THREE.MeshBasicMaterial({ color: '#FFD43B', transparent: true, opacity: 0.75, depthWrite: false, toneMapped: false }));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(0, 0.012, 0.2);
+  ring.visible = false;
+  deskDecor.add(ring);
+  const desk = {
+    setName: setDeskName,
+    setMarker: (on) => { marker.visible = !!on; },
+    setHighlight: (on) => { ring.visible = !!on; },
+    get markerVisible() { return marker.visible; },
+    get highlighted() { return ring.visible; },
   };
 
   const lights = roomLights(root);
@@ -123,7 +171,8 @@ export function buildClassroom() {
   const interact = [
     { id: 'classDoor', x: 6.4, z: -3.9, r: 1.3, kind: 'door', to: 'town', icon: '🚪', label: { en: 'Door', ja: 'ドア' } },
     { id: 'myDesk', x: PLAYER_DESK.x, z: PLAYER_DESK.z, r: 1.25, kind: 'desk', icon: '🪑', label: { en: 'My desk', ja: '自分の席' } },
-    { id: 'timetable', x: 6.0, z: -1.2, r: 1.2, kind: 'timetable', icon: '🗓️', label: { en: 'Timetable', ja: '時間わり' } },
+    { id: 'timetable', x: 4.95, z: -4.55, r: 1.2, kind: 'timetable', icon: '🗓️', label: { en: 'Timetable', ja: '時間わり' } },
+    { id: 'clock', x: -5.85, z: -4.75, r: 1.25, kind: 'clock', icon: '🕰️', label: { en: 'Clock: What time is it?', ja: '時計：今、何時？' } },
     { id: 'board', x: 2.0, z: -4.5, r: 1.2, kind: 'blackboard', icon: '📝', label: { en: 'Blackboard', ja: '黒板' } },
   ];
 
@@ -148,8 +197,10 @@ export function buildClassroom() {
     root, collision, spots, groups, interact, spawns, lights,
     teacherSpot: { x: 0.0, z: -4.75, yaw: 0 },
     camera: { mode: 'room', yaw: 0, pitch: 0.8, dist: 10.8, center: { x: 0, z: 0.8 }, follow: 0.5, bounds: { minX: -6.4, maxX: 6.4, minZ: -5.0, maxZ: 9.5 } },
-    setBoard, clock: clockMesh,
+    setBoard, clock: clockMesh, clocks: [clockMesh], desk,
     ambience,
-    update: () => {},
+    update: (dt, t) => {
+      if (marker.visible) marker.position.y = 1.55 + Math.sin(t * 3) * 0.1;
+    },
   };
 }

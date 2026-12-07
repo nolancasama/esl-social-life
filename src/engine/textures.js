@@ -162,6 +162,22 @@ export function textTexture(w, h, { bg = null, border = null, radius = 0, lines 
   return tex(c);
 }
 
+/**
+ * Material for a textTexture sign. A rounded background leaves the canvas
+ * corners at alpha 0; an opaque material would draw those texels black, so
+ * rounded signs cut their corners out with alphaTest (no blending, so no
+ * sorting or depth problems). Text-only signs blend over what is behind them.
+ */
+export function signMaterial(map, opts = {}, extra = {}) {
+  const rounded = !!opts.bg && !!opts.radius;
+  return new THREE.MeshBasicMaterial({
+    map, toneMapped: false,
+    transparent: !opts.bg,
+    alphaTest: rounded ? 0.5 : 0,
+    ...extra,
+  });
+}
+
 export function roundRect(g, x, y, w, h, r) {
   g.beginPath();
   g.moveTo(x + r, y);
@@ -214,6 +230,31 @@ export function clockTexture(h, m) {
   g.lineWidth = 4.5; g.beginPath(); g.moveTo(64, 64); g.lineTo(64 + Math.cos(ma) * 40, 64 + Math.sin(ma) * 40); g.stroke();
   g.fillStyle = '#FF6B6B'; g.beginPath(); g.arc(64, 64, 5, 0, Math.PI * 2); g.fill();
   return tex(c);
+}
+
+// Clock faces are cached per time: the game only has a handful of times
+// (world/time.js clockFor), so switching period never allocates after warm-up.
+const clockCache = new Map();
+function clockFace(h, m) {
+  const key = `${h}:${m}`;
+  if (!clockCache.has(key)) clockCache.set(key, clockTexture(h, m));
+  return clockCache.get(key);
+}
+
+/** Wall-clock face material; corners outside the dial are cut out. */
+export function clockMaterial(h, m) {
+  const mat = new THREE.MeshBasicMaterial({ map: clockFace(h, m), toneMapped: false, alphaTest: 0.5 });
+  mat.userData.time = `${h}:${m}`;
+  return mat;
+}
+
+/** Point an existing clock mesh at { h, m }. */
+export function setClockTime(mesh, { h, m }) {
+  const mat = mesh?.material;
+  if (!mat || mat.userData.time === `${h}:${m}`) return;
+  mat.map = clockFace(h, m);
+  mat.userData.time = `${h}:${m}`;
+  mat.needsUpdate = true;
 }
 
 /** Emoji drawn to a texture (used for small billboards like food and items). */

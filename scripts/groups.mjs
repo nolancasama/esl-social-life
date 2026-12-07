@@ -192,7 +192,7 @@ const hang = introduction.hang;
 log('hangout', hang);
 expect(!!hang, 'an introduction led to a planned hangout');
 if (hang) {
-  await goTo({ day: hang.day, period: hang.period, loc: hang.loc });
+  await goTo({ day: hang.day, period: hang.period, loc: hang.loc, a: hang.a });
   log('hangout placement', JSON.stringify(await ev((h) => {
     const g = window.__esl, w = g.world;
     return { scene: g.sceneId, lost: w.daily.lost, lostDone: w.daily.lostDone, friends: [h.a, h.b].map((id) => {

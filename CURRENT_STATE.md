@@ -1,5 +1,46 @@
 # Current State
 
+## Classroom introduction, environment polish, NPC behaviour (2026-12-08, branch `classroom-polish`, NOT live)
+Design review, causes and implementation notes: DESIGN_DECISIONS.md →
+2026-12-08. Built by Claude directly. The router picked Codex, but Codex hit a
+usage limit (live provider error), so there is no pending worker output.
+Pushed as branch `classroom-polish` for review. **Not merged to `main` and not
+deployed**: the brief says the live version waits for review.
+- **First-day welcome:** only the teacher and the player stand at the front.
+  Classmates stand beside their own desks (起立) facing them, and ambient
+  behaviour is paused. Afterwards everyone walks back to their places (no
+  teleport). Runs once (`save.flags.welcomed`); a reload never replays it.
+- **Classroom life** (`src/game/classroomlife.js`, pure geometry in
+  `src/world/seating.js`): fixed own desks; NPCs walk an aisle waypoint graph
+  and switch between sitting, standing by their desk, pairs, small groups and
+  teacher visits. At most 3 walk at once, with slim colliders while walking.
+  Nobody sits at the player's desk. Walkers still greet the player.
+- **Player's desk:** name card; on day 0 a bobbing arrow and the hint
+  「自分の席に行こう！」 until the desk is first used (`flags.deskFound`);
+  floor ring when in range.
+- **Environment:** shared sign material (`signMaterial`, alphaTest cutout:
+  fixes black/odd sign corners everywhere). Classroom clock above a lowered
+  banner; timetable on the front wall right of the board. School renamed
+  **Shinmatsubara Elementary School / 新松原小学校**. Park fountain removed
+  (now lawn; hide spot moved to the swings), sign z-fighting fixed, soccer
+  goals have colliders, streetlight moved out of the sakura. Café: empty
+  shelf removed and the menu board relaid out.
+- **Clocks:** bedroom, classroom and school clocks show `world.clock` and
+  are set on scene entry. The classroom and bedroom clocks can be used:
+  "What time is it?" → "It's …" with ja hints and TTS. No time cost, no XP.
+- **Verification (2026-12-08, Claude, headless Chromium + SwiftShader
+  1366×768):** `npm test` all pass (+6 seating tests), build, playthrough,
+  scenarios, speech, classroom (new), school, hobby, visits, journey, mall,
+  friendhouse, music, arcade, recovery, living, groups, friendship, perf PASS.
+  `e2e:classroom` with `CLASSROOM_HARNESS_BROKEN_ASSERTION=1` fails on that
+  assertion. Test-only fixes: groups visits the hangout's real mall floor;
+  friendship no longer picks the day's lost-item classmate for the
+  best-friend milestone (that was the cause of its intermittent failure). Perf
+  draw calls: classroom 65/150, town 30/70, café 37/90, home 15/60.
+- **Still needs a real Chromebook:** FPS with classroom life (up to 3
+  walkers plus about 24 seated), readability of the desk name card and
+  the clocks at 1366×768, and a classroom clock interaction by voice.
+
 ## Living World & Meaningful Possessions (2026-11-23, live since 2026-11-24)
 Design review, frozen decisions and phase notes: DESIGN_DECISIONS.md →
 2026-11-23. Phase 1 (reliability) is `c294902`; Phases 2–5 are `d70341f`.
@@ -216,6 +257,9 @@ Committed as `c561e0a`, merged to `main` and deployed to GitHub Pages (2026-11-1
 - School rooms (perf: 118-119 of 150 draw calls each): classmates stand in loose spots around the room during the lesson; in the gym the teacher stands behind the catch partner. Fine for now; polish if playtests show it matters.
 
 ## Next Steps
+000. `classroom-polish` waits for review. After approval: fast-forward `main`,
+   rerun the suite, deploy. Then on a Chromebook check classroom FPS, the desk
+   name card and the clocks.
 00. Living World is live. On a Chromebook check the robot and Picture Pairs
    touch input, kick-up timing and the book overlay.
 0. Niji Mall three floors is live. On a Chromebook check the arcade touch
@@ -228,6 +272,8 @@ Committed as `c561e0a`, merged to `main` and deployed to GitHub Pages (2026-11-1
    (balance, speech ducking) and fix anything found on `main`.
 
 ## Codex / Delegated Work
+Classroom polish (2026-12-08): Claude's own work (Codex was out of usage), no worker output pending.
+
 Living World (all five phases): Claude's own work, no worker output pending.
 
 Niji Mall floors: Phase 1–2 Codex output reviewed and committed (Phase 2's run

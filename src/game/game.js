@@ -18,6 +18,7 @@ import { runSchoolLesson } from '../activities/school.js';
 import { mallMealSnapshot, mallSeatInteractions, updateMallMeal, eatSoloMallMeal } from '../activities/mall-meal.js';
 import { arcadeSnapshot } from '../activities/arcade.js';
 import { souvenirMesh } from '../engine/food.js';
+import { setClockTime } from '../engine/textures.js';
 import { DialogueUI } from '../dialogue/ui.js';
 import { talkToNpc } from '../dialogue/talk.js';
 import { Conversation, opt } from '../dialogue/runner.js';
@@ -35,8 +36,9 @@ import { bus } from '../core/events.js';
 import { sfx, setMuted } from '../core/audio.js';
 import { musicLevel, musicSnapshot, setMusicTheme, setMusicVolume, stopMusic } from '../core/music.js';
 import * as store from '../core/store.js';
-import { LOCATIONS, DAYS, MONTHS, WEATHER, TIMETABLE, SUBJECTS, timeWords, timeJa, ordinal } from '../data/content.js';
+import { LOCATIONS, DAYS, MONTHS, WEATHER, TIMETABLE, SUBJECTS, timeWords, timeJa, timeDigits, ordinal } from '../data/content.js';
 import { MORNING, AFTERNOON, EVENING } from '../world/time.js';
+import { INTRO_PLAYER } from '../world/seating.js';
 import { migrateSave } from '../world/migrate.js';
 import { recoverInterrupted, snapshot, offerEvent, completeEvent, instance, npcFree } from '../world/friendship.js';
 import { runEvent, eventTitle } from '../dialogue/events.js';
@@ -136,6 +138,9 @@ export class Game {
     if (now) doSave(); else this.saveTimer = setTimeout(doSave, 300);
   }
 
+  /** Read-only classroom state for tests (`window.__esl.classroom`). */
+  get classroom() { return this.npcs.life.snapshot(); }
+
   /** Read-only friendship state for tests (`window.__esl.friendship`). */
   get friendship() { return snapshot(this.world); }
   get music() { return musicSnapshot(); }
@@ -157,6 +162,7 @@ export class Game {
     if (m === 'explore' && this.mode !== 'explore') this.interactBlockUntil = performance.now() + 550;
     const wasExplore = this.mode === 'explore';
     this.mode = m;
+    if (m !== 'explore') this.scene?.desk?.setHighlight(false);
     if (m === 'explore' && !wasExplore) setTimeout(() => this.hud?.pump(), 150);
     this.input.enabled = m === 'explore' || m === 'activity';
     this.input.showJoystick(m === 'explore' || (m === 'activity' && !!this.activityMove));
@@ -246,6 +252,8 @@ export class Game {
       this.camera.configure(camCfg, this.player.char, scene.collision);
       if (id === 'classroom') this._refreshClassroom();
       if (id === 'home') this._refreshHome();
+      // Wall clocks show the game's time for this period (world/time.js clockFor).
+      for (const c of scene.clocks || []) setClockTime(c, this.world.clock);
       this._applyRain();
       this.hud.refresh();
       this.save();
@@ -304,6 +312,20 @@ export class Game {
     const phrase = w.day === 0 ? 'Nice to meet you!' : phrases[w.day % phrases.length];
     this.scene.setBoard({ dateEn: `${DAYS[w.dow].en}, ${MONTHS[d.m - 1]} ${ordinal(d.d)}`, dateJa: `${d.m}月${d.d}日（${DAYS[w.dow].jaShort}）`, phrase, duty: `${WEATHER[w.weather].emoji} ${WEATHER[w.weather].en}` });
     this.boardPhrase = phrase;
+    this._refreshDesk();
+  }
+
+  /** First day only, until the player uses their desk (DESIGN_DECISIONS 2026-12-08). */
+  get deskTutorial() {
+    const f = this.world.save.flags;
+    return this.world.day === 0 && f.fd !== 'done' && !!f.welcomed && !f.deskFound;
+  }
+
+  _refreshDesk() {
+    const desk = this.sceneId === 'classroom' ? this.scene.desk : null;
+    if (!desk) return;
+    desk.setName(this.world.save.player.name);
+    desk.setMarker(this.deskTutorial);
   }
 
   _refreshHome() {
@@ -349,7 +371,7 @@ export class Game {
     if (w.save.flags.fd === 'start' && (!w.npc(w.save.firstFriend))) w.save.flags.fd = 'done';
     if (w.save.flags.fd !== 'start' && w.save.flags.fd !== 'done' && !w.npc(w.save.introNpc)) w.save.flags.fd = 'done';
     requestAnimationFrame(loop);
-    if (w.save.flags.fd === 'start' && w.day === 0 && w.period === MORNING) {
+    if (w.save.flags.fd === 'start' && w.day === 0 && w.period === MORNING && !w.save.flags.welcomed) {
       await this.enterScene('classroom', 'front', { fade: false, banner: false });
       await this.firstDayWelcome();
     } else if (w.period === EVENING) {
@@ -361,6 +383,7 @@ export class Game {
     } else {
       await this.enterScene('home', 'center', { fade: false });
     }
+    if (w.save.flags.welcomed) this.welcomeDone = true;
     this.hud.refresh();
   }
 
@@ -368,13 +391,14 @@ export class Game {
     const w = this.world;
     const teacher = this.npcs.actors.find((a) => a.special === 'teacher');
     const d = w.date;
-    await this.hud.transition({ icon: '🌸', title: `${DAYS[w.dow].en}, ${MONTHS[d.m - 1]} ${ordinal(d.d)}`, sub: 'Your first day at Sakura Elementary!', ja: 'さくら小学校での初めての日！', ms: 2200 });
+    await this.hud.transition({ icon: '🌸', title: `${DAYS[w.dow].en}, ${MONTHS[d.m - 1]} ${ordinal(d.d)}`, sub: 'Your first day at Shinmatsubara Elementary!', ja: '新松原小学校での初めての日！', ms: 2200 });
     if (!teacher) return;
     this.setMode('talk');
-    this.player.place(1.0, -3.35, 0);
+    this.player.place(INTRO_PLAYER.x, INTRO_PLAYER.z, INTRO_PLAYER.yaw);
     teacher.char.faceToward(0.3, 3);
     // Student's-eye view of the front of the class, then a reverse shot of the class.
-    const front = () => this.camera.shot(new THREE.Vector3(1.25, 1.8, 0.15), new THREE.Vector3(0.55, 1.05, -3.6), 3.2);
+    // From the gap between two front-row classmates (they stand for the welcome).
+    const front = () => this.camera.shot(new THREE.Vector3(-0.55, 1.62, -1.45), new THREE.Vector3(0.45, 1.0, -3.42), 3.2);
     const classShot = () => this.camera.shot(new THREE.Vector3(5.4, 2.5, -4.4), new THREE.Vector3(-2.6, 0.6, 2.2), 2.6);
     front();
     this.camera.snap();
@@ -399,6 +423,12 @@ export class Game {
     this.camera.release();
     this.camera.configure(this.scene.camera, this.player.char, this.scene.collision);
     this.setMode('explore');
+    // The welcome happens once: classmates walk to their places, and a reload
+    // goes straight to an ordinary first-day morning.
+    w.save.flags.welcomed = true;
+    this.npcs.life.releaseIntro();
+    this._refreshDesk();
+    this.save();
     const ff = this.npcs.actorFor(w.save.firstFriend);
     if (ff) { ff.char.play('wave', 1.6); ff.bubble = { text: `${w.save.player.name}! Over here!`, t: 4 }; }
     this.hud.toast({ icon: '🎮', en: 'Walk: WASD / arrow keys / joystick. Talk: E or tap.', ja: '歩く：WASD・矢印キー・スティック　話す：Eキーかタップ', ms: 6000 });
@@ -415,6 +445,10 @@ export class Game {
     if (mode === 'explore') {
       this.player.update(dt, this.input.axis(), true);
       this._updateTarget();
+      if (this.sceneId === 'classroom' && this.scene.desk) {
+        const it = this.scene.interact.find((i) => i.id === 'myDesk');
+        this.scene.desk.setHighlight(Math.hypot(it.x - this.player.x, it.z - this.player.z) < it.r);
+      }
       const g = this.hud.manualGoal;
       if (g?.temp && g.loc && this.locationId === g.loc && (!g.local || Math.hypot(this.player.x - g.target.x, this.player.z - g.target.z) < 1.3)) this.hud.setGoal(null);
     } else if (mode === 'activity') {
@@ -618,6 +652,7 @@ export class Game {
     sfx.click();
     switch (it.kind) {
       case 'door': return this._door(it);
+      case 'clock': return this._clockTalk();
       case 'schoolLesson': return this.schoolLesson();
       case 'friendhouse': return this._friendHouseDoor();
       case 'mallShop': return this.activities.mallShop(it);
@@ -684,6 +719,25 @@ export class Game {
     return r.option.id;
   }
 
+  /** A wall clock: "What time is it?" It never costs time and never gives XP. */
+  async _clockTalk() {
+    const w = this.world;
+    const { h, m } = w.clock;
+    const words = timeWords(h, m), digits = timeDigits(h, m);
+    const speaker = { name: '🕰️ Clock', color: '#4C6FFF' };
+    const voiceOpts = { pitch: 1, rate: 0.9 };
+    this.setMode('talk');
+    this.player.stop();
+    await this.dialogue.say({ ...speaker, en: 'What time is it?', ja: '今、何時？', voiceOpts });
+    const r = await this.dialogue.choose([
+      opt('time', `It's ${words}.`, `${timeJa(h, m)}です。`, { emoji: '🕰️', phrases: [`it's ${words}`, words], keys: [[words.split(' ')[0]]], area: 'time', expr: 'a.time', template: "It's ___ o'clock." }),
+    ], { prompt: { ...speaker, en: `What time is it? (The clock says ${digits}.)`, ja: `今、何時？（時計は${digits}）` } });
+    w.logLine({ expr: 'a.time', area: 'time', en: r.option.en, template: "It's ___ o'clock." }, 'said');
+    await this.dialogue.say({ ...speaker, en: `That's right! It's ${words}.`, ja: `そのとおり！${timeJa(h, m)}です。`, voiceOpts });
+    this.dialogue.close();
+    this.setMode('explore');
+  }
+
   async _door(it) {
     const w = this.world;
     if (w.schoolTime && ['musicroom', 'gym', 'artroom'].includes(this.sceneId)) return this.schoolLesson();
@@ -729,6 +783,12 @@ export class Game {
 
   async _desk() {
     const w = this.world;
+    if (!w.save.flags.deskFound) {
+      w.save.flags.deskFound = true;
+      this._refreshDesk();
+      this.hud.refresh();
+      this.save();
+    }
     if (!w.schoolTime) { this.hud.toast({ icon: '🪑', en: 'This is your desk.', ja: '自分の席だよ。' }); return; }
     const subs = TIMETABLE[w.dow].map((s) => SUBJECTS.find((x) => x.id === s));
     const id = await this.askSolo({ name: '🔔 School bell', color: '#4C6FFF', en: 'Start class? After class, it will be After School.', ja: '授業を始める？授業のあとは放課後だよ。' }, [

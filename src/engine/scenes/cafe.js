@@ -37,7 +37,6 @@ export function buildCafe() {
   b.box(0.5, 0.35, 0.4, '#3D4451', 1.2, 1.06, -3.6);
   b.box(0.36, 0.14, 0.02, '#8FD6F2', 1.2, 1.3, -3.39);
   b.box(9, 0.08, 0.42, '#7A5536', -0.5, 1.75, -4.76);
-  b.box(9, 0.08, 0.42, '#7A5536', -0.5, 2.25, -4.76);
   for (let i = 0; i < 12; i++) b.cyl(0.11, 0.11, 0.3, ['#F4A261', '#E9C46A', '#2A9D8F', '#E76F51'][i % 4], -4.6 + i * 0.75, 1.83, -4.76, { seg: 8 });
   b.box(0.7, 0.6, 0.5, '#5B6270', 2.4, 1.06, -3.55);
   b.cyl(0.08, 0.08, 0.16, '#FFFFFF', 2.3, 1.06, -3.25, { seg: 8 });
@@ -104,11 +103,12 @@ export function buildCafe() {
 
   const mesh = b.build();
   root.add(mesh);
-  root.add(wallPlane(4.6, 1.4, { bg: '#2E2A26', radius: 24, lines: [
-    { text: 'MENU', size: 64, color: '#FFD166', y: 0.18 },
-    { text: FOODS.slice(0, 5).map((f) => f.emoji).join('  '), size: 74, y: 0.5 },
-    { text: FOODS.slice(5, 10).map((f) => f.emoji).join('  '), size: 74, y: 0.82 },
-  ] }, -0.5, 2.6, -4.93));
+  // Menu board between the bottle shelf (top 2.13) and the wall top (3.1).
+  root.add(wallPlane(4.6, 0.86, { bg: '#2E2A26', radius: 18, lines: [
+    { text: 'MENU', size: 66, color: '#FFD166', x: 0.13, y: 0.5 },
+    { text: FOODS.slice(0, 5).map((f) => f.emoji).join('  '), size: 84, x: 0.6, y: 0.29 },
+    { text: FOODS.slice(5, 10).map((f) => f.emoji).join('  '), size: 84, x: 0.6, y: 0.73 },
+  ] }, -0.5, 2.62, -4.93));
   const special = { mesh: null };
 
   const lights = roomLights(root);

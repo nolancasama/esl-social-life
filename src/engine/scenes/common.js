@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { G } from '../builder.js';
-import { textTexture } from '../textures.js';
+import { textTexture, signMaterial } from '../textures.js';
 
 export const PAL = {
   grass: '#8FCB6B', grass2: '#7DBE5C', grassDark: '#6AAE4C', field: '#9AD472',
@@ -157,7 +157,7 @@ export function block(b, x, z, w, d, h, color, o = {}) {
 /** Text sign mesh (not merged; has its own canvas texture). */
 export function signMesh(w, h, opts) {
   const t = textTexture(Math.round(256 * (w / h)), 256, opts);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: !opts.bg }));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), signMaterial(t, opts, { toneMapped: true }));
   return m;
 }
 

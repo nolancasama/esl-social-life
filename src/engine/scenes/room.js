@@ -2,7 +2,7 @@
 // camera can look in from the south).
 
 import * as THREE from 'three';
-import { textTexture } from '../textures.js';
+import { textTexture, signMaterial } from '../textures.js';
 
 export function floorMesh(w, d, texture, x = 0, z = 0) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshToonMaterial({ map: texture }));
@@ -48,7 +48,7 @@ export function walls(b, { minX, maxX, minZ, maxZ, h = 3, color = '#F6F1E7', bas
 
 export function wallPlane(w, h, opts, x, y, z, ry = 0) {
   const t = textTexture(Math.round(256 * (w / h)), 256, opts);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: !opts.bg, toneMapped: false }));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), signMaterial(t, opts));
   m.position.set(x, y, z);
   m.rotation.y = ry;
   return m;

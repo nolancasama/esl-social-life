@@ -89,6 +89,50 @@ inspection. Investigated before deciding; causes are recorded with each item.
 - Moving the clock interaction into XP or time: clock talk never advances time
   or gives XP.
 
+### Implementation notes (built 2026-12-08, Claude directly)
+Routed to Codex first; the run stopped on a live usage limit (resets
+2026-12-10), so Claude built everything, as the standing instruction says.
+- **Seating and routes** (`world/seating.js`, unit-tested): desks are handed
+  out front row first, left to right, skipping the player's desk. Standing
+  slots are 0.62 m to the right of the desk and 0.3 m behind its centre. Routes
+  use the four aisles between columns plus one along the east wall. There is
+  no window-side aisle: its back corner clipped the plant, and every desk is
+  reached from its right. Classmates cross the room at the front lane
+  (z −3.2) or the back lane (z 5.2), whichever is shorter. A seat halfway
+  between two aisles takes the right-hand one, so sitting down is a short
+  walk; the first version took the left aisle and walked the whole room.
+- **Classroom life** (`game/classroomlife.js`): one decision every 3–6 s,
+  at most 3 walkers at a time, walking at 1.6 m/s. Weights: pair 3, group of three 2, sit 2, stand beside the desk 1, visit
+  a seated friend 1, teacher 1 (at most two spots, beside the lectern). Pairs
+  and groups last 18–40 s; others last 15–40 s. A group left with one member
+  sends that member back to their desk; a seated friend who leaves releases
+  their visitor. While walking, a classmate's own collider shrinks to 0.12 m so
+  two walkers can pass in an aisle; people standing or sitting keep 0.3 m.
+- **After the welcome:** about 40% meet friends and the rest sit down,
+  staggered 0.3 s apart. The first-day pair walks to the existing back chat
+  spot. `save.flags.welcomed` makes the welcome happen once; a reload goes to
+  an ordinary first-day morning (`welcomeDone` is set too, for the scripts).
+- **Welcome camera:** standing classmates hid the old student's-eye shot, so
+  it now looks from the gap between two front-row places. The teacher and the
+  player stand in front of the lectern, 1.2 m apart.
+- **Desk:** a name card lies on the desk top, tilted toward the room camera.
+  On the first day a flat arrow bobs above the desk (a cone read as a blob from
+  above). A floor ring lights up whenever the player is within the desk's
+  interaction radius; it is distance-based, so a nearby classmate can't hide it.
+- **Park:** a pond chat spot (`pond1`, 29.7, 20.5) stood inside the east soccer
+  goal, which is why NPCs stood in the net. It moved to the pond's east side,
+  and each goal now has one collision box from the posts to the net. The ball
+  never used collision, so soccer is unchanged. The fountain's lost-item spot
+  is now "by the swings"; saves never read the old id back. The lamp at
+  (8.3, 30) stood 1 m from a sakura trunk and moved to (8.3, 26.5). Every other
+  lamp, pole and tree is at least 2.6 m from a canopy.
+- **Café menu board:** taller than the wall and crossed by an empty shelf.
+  The shelf is gone and the board fits between the bottles and the ceiling.
+- **Clocks:** `textures.js clockMaterial/setClockTime` cache one face per
+  time; `_enterScene` sets every `scene.clocks` entry from `world.clock`,
+  which covers period changes, sleep and loading. The town school clock follows
+  the same time.
+
 ---
 
 ## 2026-11-23 — Living World & Meaningful Possessions: review of the brief

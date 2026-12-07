@@ -131,7 +131,7 @@ export class HUD {
       const n = w.npc(plan.npcIds[0]);
       const a = planInfo(w, plan);
       if (plan.period === w.period) return { icon: '⭐', en: `${a.emoji} Meet ${n.name} at ${LOCATIONS[plan.loc].en}`, ja: `${LOCATIONS[plan.loc].ja}で${n.name}に会おう`, loc: plan.loc, npc: n.id };
-      if (w.schoolTime) return { icon: '🪑', en: `After school: ${a.event ? `${a.emoji} ${a.en}` : `${a.en} with ${n.name}`}. Sit at your desk to start class.`, ja: `放課後に${n.name}と約束！席にすわって授業を始めよう。`, desk: true };
+      if (w.schoolTime) return { icon: '🪑', en: `After school: ${a.event ? `${a.emoji} ${a.en}` : `${a.en} with ${n.name}`}. ${this.game.deskTutorial ? 'Go to your seat! ' : ''}Sit at your desk to start class.`, ja: `放課後に${n.name}と約束！${this.game.deskTutorial ? '自分の席に行こう！' : ''}席にすわって授業を始めよう。`, desk: true };
     }
     // A present to deliver (kept in the save, so it survives a reload).
     const del = openOffers(w.save).find((i) => i.template === 'delivery' && i.data?.accepted);
@@ -139,6 +139,7 @@ export class HUD {
     if (target && !w.evening) return { icon: '🎁', en: `Give the ${del.data.present.en} to ${target.name}`, ja: `${target.name}に${del.data.present.ja}をわたそう`, npc: target.id };
     if ((fd === 'played' || fd === 'planned') && w.evening) return { icon: '📖', en: 'Check your journal, then go to bed.', ja: '友達ノートを見て、ねよう。' };
     if (w.evening) return { icon: '🛏️', en: 'Read messages, then go to bed.', ja: 'メッセージを読んで、ねよう。' };
+    if (w.schoolTime && fd !== 'start' && this.game.deskTutorial) return { icon: '🪑', en: 'Go to your seat! Sit at your desk to start class.', ja: '自分の席に行こう！席にすわると授業が始まるよ。', desk: true };
     if (w.schoolTime && fd !== 'start') return { icon: '🪑', en: 'Talk to classmates. Sit at your desk to start class.', ja: 'クラスメートと話そう。席にすわると授業が始まるよ。', desk: true, quiet: true };
     return null;
   }

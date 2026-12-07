@@ -232,7 +232,9 @@ await settle();
 // classmate the test has not used yet, then fall back to the section-B pass-by
 // friends, who are not needed again.
 const bf = await ev(({ used, spare }) => {
-  const free = window.__esl.npcs.actors.filter((a) => !a.special && a.mode !== 'ball');
+  // The day's lost-item classmate opens with that request instead (talk.js), so skip them.
+  const lostId = window.__esl.world.daily.lost?.npcId;
+  const free = window.__esl.npcs.actors.filter((a) => !a.special && a.mode !== 'ball' && a.npc.id !== lostId);
   return (free.find((a) => !used.includes(a.npc.id)) || free.find((a) => spare.includes(a.npc.id)))?.npc.id || null;
 }, { used: Object.values(cast), spare: [cast.lv1, cast.lv2, cast.lv3] });
 expect(!!bf, `someone is out in town to be best friends with (${bf})`);

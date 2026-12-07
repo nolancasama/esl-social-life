@@ -7,7 +7,7 @@ import { FRIEND_HOUSE_DOOR } from '../../world/friendhouse.js';
 import { StaticBuilder, G } from '../builder.js';
 import { CollisionWorld } from '../collision.js';
 import { vertexMaterial } from '../materials.js';
-import { clockTexture, textTexture } from '../textures.js';
+import { clockMaterial, textTexture, signMaterial } from '../textures.js';
 import {
   PAL, sakura, tree, bush, bench, lamp, pole, wire, vending, fence, hedge, house, block, roof,
   makeSky, cloudCluster, makeLights,
@@ -15,7 +15,7 @@ import {
 
 function textPlane(w, h, opts, x, y, z, ry = 0) {
   const t = textTexture(Math.round(256 * (w / h)), 256, opts);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: !opts.bg, toneMapped: false }));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), signMaterial(t, opts));
   m.position.set(x, y, z);
   m.rotation.y = ry;
   return m;
@@ -139,17 +139,16 @@ export function buildTown({ shadows = false, playerName = '' } = {}) {
     for (const dz of [-1.3, 1.3]) park.cyl(0.05, 0.05, 1.1, '#FFFFFF', gx, 0, FZ + dz, { seg: 6, collide: true });
     park.add(G.cyl(6), '#FFFFFF', { x: gx, y: 1.1, z: FZ, rx: Math.PI / 2, sx: 0.1, sy: 2.6, sz: 0.1 });
     park.box(0.04, 1.0, 2.6, '#E9ECEF', gx + s * 0.6, 0.05, FZ);
+    // The whole goal (posts to net) blocks walking, so nobody stands inside it.
+    park.collideBox(gx + s * 0.3, FZ, 0.7, 2.75, 0, 1.1);
   }
   // Hedges with the entrance at the north-west corner
   hedge(park, 14.5, 6.1, 41, 6.6);
   hedge(park, 6.1, 14.5, 6.6, 37);
   hedge(park, 6.1, 36.6, 41, 37.1);
   hedge(park, 40.6, 6.6, 41.1, 36.6);
-  // Fountain at the entrance plaza
-  park.cyl(1.5, 1.6, 0.5, PAL.stone, 11, 0, 11, { seg: 16, collide: true });
-  park.cyl(1.3, 1.3, 0.04, PAL.water, 11, 0.46, 11, { seg: 16 });
-  park.cyl(0.18, 0.25, 1.1, PAL.stone, 11, 0.4, 11, { seg: 8 });
-  park.sphere(0.3, '#BDE8F7', 11, 1.55, 11, { sy: 0.7 });
+  // Entrance plaza: a small open lawn where the fountain used to be (walkable).
+  park.add(G.cyl(24), PAL.grass2, { x: 11, y: 0.024, z: 11, sx: 4.4, sy: 0.01, sz: 4.4 });
   // Pond with koi and rocks
   const PX = 33.5, PZ = 22;
   park.add(G.cyl(20), '#9BB8C9', { x: PX, y: 0.01, z: PZ, sx: 7, sy: 0.05, sz: 10.5 });
@@ -190,7 +189,7 @@ export function buildTown({ shadows = false, playerName = '' } = {}) {
   for (const z of [17, 23, 29]) sakura(park, 7.4, z + 0.5, 0.95);
   for (const x of [17, 27]) sakura(park, x, 35.6, 0.95);
   for (const [x, z] of [[39.5, 8.5], [12.5, 35.5]]) tree(park, x, z, 1.1);
-  for (const [x, z] of [[13, 8.5], [24.5, 8.6], [8.3, 15], [8.3, 30], [20, 35.4], [35, 35.4], [40, 20]]) lamp(park, x, z);
+  for (const [x, z] of [[13, 8.5], [24.5, 8.6], [8.3, 15], [8.3, 26.5], [20, 35.4], [35, 35.4], [40, 20]]) lamp(park, x, z);
   // Park sign
   park.box(0.12, 1.4, 0.12, PAL.woodDark, 6.6, 0, 5.8);
   park.box(0.12, 1.4, 0.12, PAL.woodDark, 9.4, 0, 5.8);
@@ -204,7 +203,7 @@ export function buildTown({ shadows = false, playerName = '' } = {}) {
     { id: 'tree-by', prep: 'by', obj: { en: 'tree', ja: '木' }, item: { x: 32.3, y: 0.12, z: 28.9 }, look: { x: 31.4, z: 28.3 } },
     { id: 'box-in', prep: 'in', obj: { en: 'box', ja: '箱' }, item: { x: 24.6, y: 0.62, z: 31 }, look: { x: 24.6, z: 29.9 } },
     { id: 'slide-under', prep: 'under', obj: { en: 'slide', ja: 'すべり台' }, item: { x: 13, y: 0.12, z: 31.2 }, look: { x: 14.1, z: 31.4 } },
-    { id: 'fountain-by', prep: 'by', obj: { en: 'fountain', ja: 'ふん水' }, item: { x: 12.7, y: 0.12, z: 12.4 }, look: { x: 13.4, z: 13.1 } },
+    { id: 'swing-by', prep: 'by', obj: { en: 'swings', ja: 'ブランコ' }, item: { x: 19.2, y: 0.12, z: 30.2 }, look: { x: 19.6, z: 31.2 } },
   );
 
   // ---------------------------------------------------------------- café (SW corner)
@@ -301,18 +300,18 @@ export function buildTown({ shadows = false, playerName = '' } = {}) {
 
   // Text signs and the school clock
   const signs = [
-    textPlane(3.6, 0.9, { bg: '#FFFFFF', lines: [{ text: 'さくら小学校  SAKURA ELEMENTARY', size: 70, color: '#2E3440' }] }, SX, 3.45, -22.88),
-    textPlane(2.6, 0.75, { bg: '#F7F1E3', lines: [{ text: 'さくら小学校', size: 96, color: '#3E2F23' }] }, -26.5, 1.25, -5.84),
+    textPlane(4.4, 0.9, { bg: '#FFFFFF', lines: [{ text: '新松原小学校  SHINMATSUBARA ELEMENTARY', size: 84, color: '#2E3440' }] }, SX, 3.45, -22.88),
+    textPlane(2.6, 0.75, { bg: '#F7F1E3', lines: [{ text: '新松原小学校', size: 96, color: '#3E2F23' }] }, -26.5, 1.25, -5.84),
     textPlane(9, 1.5, { lines: [{ text: 'NIJI MALL', size: 170, color: '#5C7CFA' }] }, 25, 5.4, -16.88),
     textPlane(6, 0.9, { bg: '#FFD43B', radius: 40, lines: [{ text: 'WELCOME!  いらっしゃいませ!', size: 92, color: '#7A3E00' }] }, 25, 3.9, -16.85),
     textPlane(5, 1.0, { bg: '#2F9E6E', radius: 30, lines: [{ text: 'Café Komorebi  ☕', size: 120, color: '#FFFFFF' }] }, CX, 3.55, 8.9, Math.PI),
-    textPlane(2.8, 0.82, { bg: '#FFF6E6', lines: [{ text: 'さくら公園  SAKURA PARK', size: 78, color: '#C2185B' }] }, 8, 1.25, 5.74, Math.PI),
+    textPlane(2.8, 0.82, { bg: '#FFF6E6', lines: [{ text: 'さくら公園  SAKURA PARK', size: 78, color: '#C2185B' }] }, 8, 1.25, 5.71, Math.PI),
     textPlane(2.6, 1.3, { bg: '#FFFDF6', lines: [{ text: "Let's go!  行ってみよう!", size: 64, color: '#2B3A55', y: 0.25 }, { text: '🦕 🐬 🐧 🦌 ⛩️ 🗼', size: 96, y: 0.68 }] }, 7.65, 1.7, -7.12),
   ];
   for (const s of signs) root.add(s);
   const nameplate = textPlane(1.2, 0.5, { bg: '#5B4636', lines: [{ text: playerName ? `${playerName}` : 'Home', size: 110, color: '#FFFFFF' }] }, -23.08, 0.95, 20.9, Math.PI / 2);
   root.add(nameplate);
-  const clock = new THREE.Mesh(new THREE.CircleGeometry(0.72, 24), new THREE.MeshBasicMaterial({ map: clockTexture(8, 20), toneMapped: false }));
+  const clock = new THREE.Mesh(new THREE.CircleGeometry(0.72, 32), clockMaterial(8, 20));
   clock.position.set(SX, 8.6, -22.82);
   root.add(clock);
 
@@ -343,7 +342,7 @@ export function buildTown({ shadows = false, playerName = '' } = {}) {
   seat(pb3, 1, ['bench', 'music', 'games'], 'pb3b');
   seat(pb4, 0, ['bench', 'drawing', 'singing'], 'pb4a');
   seat(pb5, 0, ['bench', 'reading', 'animals'], 'pb5a');
-  S('pond1', 29.7, 20.5, Math.PI / 2, { zone: 'park', tags: ['animals', 'pond'] });
+  S('pond1', 37.6, 22.5, -Math.PI / 2, { zone: 'park', tags: ['animals', 'pond'] });
   S('pond2', 33.5, 15.4, 0, { zone: 'park', tags: ['animals', 'pond'] });
   S('tree1', 31.6, 28.6, Math.PI * 0.6, { zone: 'park', tags: ['bugs', 'tree'] });
   S('tree2', 35.2, 29.0, -Math.PI * 0.6, { zone: 'park', tags: ['bugs', 'tree'] });
@@ -435,6 +434,7 @@ export function buildTown({ shadows = false, playerName = '' } = {}) {
   return {
     id: 'town', name: { en: 'Sakura Town', ja: 'さくら町' },
     root, collision, spots, groups, routes, interact, hides, spawns, field, lights, sky,
+    clocks: [clock],
     outdoor: true,
     camera: { mode: 'follow', yaw: 0, pitch: 0.42, dist: 6.6 },
     zoneOf: (x, z) => (x > 6 && z > 6 ? 'park' : 'street'),

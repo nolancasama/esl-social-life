@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { StaticBuilder, G } from '../builder.js';
 import { CollisionWorld } from '../collision.js';
-import { plankTexture } from '../textures.js';
+import { plankTexture, clockMaterial } from '../textures.js';
 import { floorMesh, walls, wallPlane, windowView, roomLights } from './room.js';
 
 export function buildHome() {
@@ -57,6 +57,8 @@ export function buildHome() {
   b.box(0.88, 0.54, 0.07, '#2E3440', 0.8, 0.36, -3.55);
   b.box(0.26, 0.05, 0.16, '#E9ECEF', 0.55, 0.36, -3.38);
   b.box(0.26, 0.05, 0.16, '#E9ECEF', 1.05, 0.36, -3.38);
+  // Clock bezel (the face is a separate mesh below).
+  b.cyl(0.29, 0.29, 0.04, '#3D4451', -2.5, 2.38, -3.78, { seg: 24, rx: Math.PI / 2 });
   const mesh = b.build();
   root.add(mesh);
   const tvScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.44), new THREE.MeshBasicMaterial({ color: '#1C2541', toneMapped: false }));
@@ -71,6 +73,10 @@ export function buildHome() {
   const pane = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.3), new THREE.MeshBasicMaterial({ map: windowView('day'), toneMapped: false }));
   pane.position.set(-0.9, 1.75, -3.7);
   root.add(pane);
+  // Wall clock between the bed picture and the window; the game sets its time.
+  const clock = new THREE.Mesh(new THREE.CircleGeometry(0.27, 32), clockMaterial(7, 0));
+  clock.position.set(-2.5, 2.4, -3.74);
+  root.add(clock);
   const mirror = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1.3), new THREE.MeshBasicMaterial({ color: '#DDEFF7', toneMapped: false }));
   mirror.position.set(4.43, 1.08, 0.55);
   mirror.rotation.y = -Math.PI / 2;
@@ -167,6 +173,7 @@ export function buildHome() {
     { id: 'tablet', x: 3.2, z: -2.4, r: 0.95, kind: 'messages', icon: '📱', label: { en: 'Messages', ja: 'メッセージ' } },
     { id: 'calendar', x: -3.75, z: -0.4, r: 0.95, kind: 'calendar', icon: '📅', label: { en: 'Calendar', ja: 'カレンダー' } },
     { id: 'shelf', x: -3.7, z: 1.6, r: 1.1, kind: 'shelf', icon: '🧸', label: { en: 'My Things & Memories', ja: 'マイ・グッズと思い出' } },
+    { id: 'clock', x: -2.2, z: -0.5, r: 0.8, kind: 'clock', icon: '🕰️', label: { en: 'Clock: What time is it?', ja: '時計：今、何時？' } },
     { id: 'mirror', x: 3.85, z: 0.55, r: 0.95, kind: 'mirror', icon: '🪞', label: { en: 'Mirror', ja: 'かがみ' } },
     { id: 'homeExit', x: 4.1, z: 2.3, r: 1.0, kind: 'door', to: 'town', icon: '🚪', label: { en: 'Go outside', ja: '外に出る' } },
   ];
@@ -192,7 +199,7 @@ export function buildHome() {
 
   return {
     id: 'home', name: { en: 'My Room', ja: '自分の部屋' },
-    root, collision, spots: [], groups: [], interact, spawns, lights, tv, robot,
+    root, collision, spots: [], groups: [], interact, spawns, lights, tv, robot, clocks: [clock],
     camera: { mode: 'room', yaw: 0, pitch: 0.86, dist: 8.8, center: { x: 0, z: 0.2 }, follow: 0.45, bounds: { minX: -4.0, maxX: 4.0, minZ: -3.2, maxZ: 7.5 } },
     setCalendar, setPhotos, setSouvenirs, setThings,
     ambience,

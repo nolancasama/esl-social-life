@@ -12,6 +12,7 @@ import { makeBlobShadow } from '../engine/materials.js';
 import { styleData, styleLine, styleGesture } from '../world/personality.js';
 import { canApproach, noteApproach, openOffers } from '../world/friendship.js';
 import { mallFloorFor } from '../world/mall.js';
+import { ClassroomLife } from './classroomlife.js';
 
 export const TEACHER = {
   id: 'teacher', name: 'Ms. Aoki', role: 'Teacher 先生', color: '#4C6FFF', voice: { pitch: 1.05, rate: 0.9 },
@@ -56,6 +57,7 @@ export class NpcManager {
     this.balls = [];
     this.approachQueue = [];
     this.time = 0;
+    this.life = new ClassroomLife(this);
   }
 
   get scene() { return this.game.scene; }
@@ -121,6 +123,14 @@ export class NpcManager {
       present.push({ n, slot, zone: zoneFor(slot.loc) });
     }
     const take = (id) => { const i = present.findIndex((p) => p.n.id === id); return i >= 0 ? present.splice(i, 1)[0] : null; };
+
+    // First-day welcome: only the teacher and the player at the front, every
+    // classmate beside their own desk facing them; nothing else happens yet.
+    this.life.reset();
+    if (sceneId === 'classroom' && this.life.introPending) {
+      this.life.placeIntro(present, (x, z, yaw) => this._spawn({ npc: TEACHER, special: 'teacher', adult: true }, x, z, yaw, 'stand'));
+      return;
+    }
 
     // Adults
     const visitor = w.daily.visitor;
@@ -229,6 +239,7 @@ export class NpcManager {
       if (Math.random() < chance) this.approachQueue.push({ actor: a, delay: 4 + Math.random() * 3, scripted: false });
     }
     this.approachQueue = this.approachQueue.slice(0, 1);
+    if (sceneId === 'classroom') this.life.adoptPlaced();
   }
 
   _groupsOf(present) {
@@ -314,6 +325,15 @@ export class NpcManager {
     if (this.game.sceneId === 'classroom' && this.game.world.save.flags.fd === 'start') {
       const desks = zoneSpots.filter((s) => s.tags.includes('desk'));
       if (desks.length) zoneSpots = desks;
+    }
+    // Homeroom: classmates sit at their own desk when it is free.
+    if (!near && this.game.sceneId === 'classroom') {
+      const seat = this.life.seatFor(e.n.id);
+      const own = seat && scene.spots.find((s) => s.tags.includes('desk') && s.x === seat.x && Math.abs(s.z - seat.z) < 0.01);
+      if (own && !this.usedSpots.has(own.id)) {
+        this.usedSpots.add(own.id);
+        return this._spawn(e, own.x, own.z, own.yaw, 'sit', { seatY: own.seatY, spot: own });
+      }
     }
     let spot = null;
     if (near) {
@@ -426,7 +446,7 @@ export class NpcManager {
   markerFor(a) {
     const w = this.game.world;
     if (a.special === 'visitor') return w.daily.visitor && !w.daily.visitor.done ? '❗' : '';
-    if (a.special) return '';
+    if (a.special || a.intro) return '';
     const id = a.npc.id;
     const lost = w.daily.lost;
     if (lost && lost.npcId === id && !w.daily.lostDone && w.period === lost.period) return '❗';
@@ -483,6 +503,7 @@ export class NpcManager {
   update(dt) {
     this.time += dt;
     const game = this.game;
+    this.life.update(dt);
     const pl = game.player;
     const px = pl.x, pz = pl.z;
     for (const a of this.actors) {
@@ -492,8 +513,12 @@ export class NpcManager {
       c.lod = dPlayer > 24 ? 1 : 0;
       if (a.walk) {
         this._stepWalk(a, dt);
+        // Classmates walking around the classroom still greet the player in passing.
+        if (a.life && !a.special && !a.waved && dPlayer < 3 && game.mode === 'explore') this._greetNearby(a);
       } else if (a.waiting && !a.engaged) {
         this._stepWaiting(a, dt, dPlayer);
+      } else if (a.intro) {
+        // Standing for the welcome: no greetings, looks or chat.
       } else if (!a.engaged) {
         if (a.mode === 'route') this._stepRoute(a, dt, dPlayer);
         else if (a.mode === 'chat') this._stepChat(a, dt);
