@@ -27,6 +27,70 @@ A useful rule:
 
 ---
 
+## 2026-12-08 — Classroom introduction, environment polish and NPC behaviour: review of the brief
+
+Brief: first-day introduction, lively classroom, player's desk, wall layout,
+school rename, Sakura Park fixes, sign corners, functional clocks, world
+inspection. Investigated before deciding; causes are recorded with each item.
+
+### Causes found
+- **Two students at the front during the welcome:** `firstDayWelcome` places
+  the player at (1.0, −3.35), on top of the classroom group spot `front1.25`
+  (1.25, −3.3). Ordinary placement had already put a chatting pair there.
+- **Scattered classmates:** on day one everyone takes a random free desk spot
+  (or a stand spot when desks run out); nobody has an own desk and nobody turns
+  to the front.
+- **Black sign corners (banner, timetable, mall WELCOME, café, bedroom
+  poster):** `textTexture` draws a rounded background, so the canvas corners
+  are alpha 0. All three sign helpers (`wallPlane`, `signMesh`, town
+  `textPlane`) set `transparent: !opts.bg`; a sign with a background is opaque,
+  so its alpha-0 corner texels draw as black. One shared fix covers every sign.
+- **Sakura Park sign z-fighting:** the text plane is 1 cm in front of its board
+  (z 5.74 against the board face at 5.75).
+- **Classroom clock hidden:** at y 2.78 it sits inside the blackboard frame and
+  behind the board-writing plane (z −5.36 in front of the clock at −5.38).
+
+### Accepted
+- Introduction: only the teacher and player at the front; classmates stand by
+  their own desks facing the front; ambient behaviour suspended; afterwards
+  classmates walk (not teleport) to ordinary places. The existing clap and wave
+  stay as the class reaction.
+- Lively classroom after the introduction, player's desk nameplate, marker and
+  highlight, wall layout, rename, park fixes, shared sign fix, clocks.
+
+### Modified
+- **Own desks:** every classmate gets a deterministic desk from class order,
+  skipping the player's desk (stable across reloads, no save field). Rosters
+  can have up to 40 names but there are 24 free desks: classmates past 24
+  stand along the back wall facing the front during the introduction. Rejected:
+  adding desks (changes a tested layout and perf budget for an edge case).
+- **Standing "in front of the desk":** desks and chairs sit 1.5 m apart, with
+  no room between a desk and its chair. Students stand in the aisle right beside
+  their own desk, which is how a Japanese class stands up (起立).
+- **Classroom movement uses a small waypoint graph** (aisles, the front and the
+  back), not general pathfinding. A light scheduler changes one idle
+  classmate's activity every few seconds, with at most two walking at a time.
+  The scheduler runs only in the classroom, only in explore mode, and never
+  touches engaged, planned, waiting or approaching actors. Music room, gym and
+  art room are unchanged (out of scope).
+- **Clock times:** `clockFor` in `world/time.js` already holds the game's times
+  and drives "What time is it?". It stays the single source: school morning
+  8:20 (homeroom before class, not 9:00), after school 3:30, weekend 10:00
+  and 2:00, evening 7:00. No new periods; nothing ticks.
+- **Desk tutorial marker** shows only on the first day (`day 0`, first-day
+  script not done) until the player uses their desk (`save.flags.deskFound`,
+  idempotent default, no save-version bump). Older saves past day 0 never see
+  it. The nameplate is permanent.
+- **Fountain removal:** its lost-item hiding spot is replaced by another park
+  object; the plaza paving stays as the park entrance.
+
+### Rejected
+- A continuously ticking clock or extra periods (the brief also rejects them).
+- Moving the clock interaction into XP or time: clock talk never advances time
+  or gives XP.
+
+---
+
 ## 2026-11-23 — Living World & Meaningful Possessions: review of the brief
 
 The user's five-phase brief (reliability, usable possessions, deeper shared
