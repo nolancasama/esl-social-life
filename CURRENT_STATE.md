@@ -1,11 +1,13 @@
 # Current State
 
-## Classroom introduction, environment polish, NPC behaviour (2026-12-08, branch `classroom-polish`, NOT live)
+## Classroom introduction, environment polish, NPC behaviour (2026-12-08, LIVE)
 Design review, causes and implementation notes: DESIGN_DECISIONS.md →
 2026-12-08. Built by Claude directly. The router picked Codex, but Codex hit a
 usage limit (live provider error), so there is no pending worker output.
-Pushed as branch `classroom-polish` for review. **Not merged to `main` and not
-deployed**: the brief says the live version waits for review.
+Fast-forwarded to `main` (`6e3a37a`) and deployed to GitHub Pages on
+2026-12-08 (gh-pages `6975b65`) at the user's request. Pre-deploy: `npm test`
+130/130, build, playthrough, scenarios, speech and classroom e2e PASS
+(`e2e:classroom` needs `SHOTS_DIR` set outside the repo).
 - **First-day welcome:** only the teacher and the player stand at the front.
   Classmates stand beside their own desks (起立) facing them, and ambient
   behaviour is paused. Afterwards everyone walks back to their places (no
@@ -257,8 +259,7 @@ Committed as `c561e0a`, merged to `main` and deployed to GitHub Pages (2026-11-1
 - School rooms (perf: 118-119 of 150 draw calls each): classmates stand in loose spots around the room during the lesson; in the gym the teacher stands behind the catch partner. Fine for now; polish if playtests show it matters.
 
 ## Next Steps
-000. `classroom-polish` waits for review. After approval: fast-forward `main`,
-   rerun the suite, deploy. Then on a Chromebook check classroom FPS, the desk
+000. Classroom polish is live. On a Chromebook check classroom FPS, the desk
    name card and the clocks.
 00. Living World is live. On a Chromebook check the robot and Picture Pairs
    touch input, kick-up timing and the book overlay.
